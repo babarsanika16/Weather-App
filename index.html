@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KrishiCast — Village &amp; Farmer Weather</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="theme-default">
+  <!-- Ambient weather particle layer -->
+  <div id="weather-fx" class="weather-fx" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <!-- Top Header & Search Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🌾</span>
+        <div>
+          <h1>KrishiCast</h1>
+          <p id="brand-subtitle" class="subtitle">Village Weather &amp; Smart Farm Advisory</p>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <form id="search-form" class="search-form" autocomplete="off">
+          <div class="input-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              id="city-input"
+              type="text"
+              placeholder="Search village, taluka, city or PIN..."
+              aria-label="Village, city or PIN code"
+              required
+            />
+            <button id="clear-input" type="button" class="clear-btn hidden" aria-label="Clear input">&times;</button>
+            <!-- Live Village Autocomplete Dropdown -->
+            <ul id="search-suggestions" class="suggestions-dropdown hidden" role="listbox" aria-label="Matching villages"></ul>
+          </div>
+          <button id="search-btn" type="submit" class="btn btn-primary">Search</button>
+        </form>
+
+        <button id="geo-btn" type="button" class="btn btn-glass" title="Use my current farm/village location">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+            <circle cx="12" cy="12" r="8" stroke-dasharray="2 2"></circle>
+          </svg>
+          <span id="geo-label">My Farm</span>
+        </button>
+
+        <div class="unit-toggle" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="mr">मराठी</button>
+        </div>
+
+        <div class="unit-toggle" role="group" aria-label="Temperature unit">
+          <button type="button" class="unit-btn active" data-unit="C">°C</button>
+          <button type="button" class="unit-btn" data-unit="F">°F</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Quick Villages & Recent Searches -->
+    <section class="chips-bar" aria-label="Quick and recent villages">
+      <div id="recent-chips" class="chips-group"></div>
+      <div class="chips-group quick-picks">
+        <span id="popular-label" class="chips-label">Villages / Towns:</span>
+        <button type="button" class="chip" data-city="Baramati">Baramati</button>
+        <button type="button" class="chip" data-city="Karmala">Karmala</button>
+        <button type="button" class="chip" data-city="Niphad">Niphad</button>
+        <button type="button" class="chip" data-city="Sangli">Sangli</button>
+        <button type="button" class="chip" data-city="Latur">Latur</button>
+      </div>
+    </section>
+
+    <!-- Status / Error / Loading Banner -->
+    <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite"></div>
+
+    <!-- Empty / Welcome State -->
+    <section id="empty-state" class="glass-card empty-state">
+      <div class="empty-illustration">🚜</div>
+      <h2 id="empty-title">Village-level Weather for Smart Farming</h2>
+      <p id="empty-desc">
+        Type any village, taluka, town, or 6-digit PIN code above to get live weather, spraying windows, irrigation advice, and crop-specific alerts.
+      </p>
+    </section>
+
+    <!-- Weather Dashboard -->
+    <div id="weather-dashboard" class="dashboard hidden">
+      <!-- Hero Current Weather Card -->
+      <section class="glass-card hero-card">
+        <div class="hero-left">
+          <div class="location-row">
+            <h2 id="city-name">—</h2>
+            <span id="country-badge" class="badge">—</span>
+          </div>
+          <p id="station-note" class="station-note"></p>
+          <p id="local-time" class="local-time">—</p>
+          <div class="temp-row">
+            <span id="main-temp" class="main-temp">—°</span>
+            <div class="weather-meta">
+              <p id="weather-desc" class="weather-desc">—</p>
+              <p id="feels-like" class="feels-like">Feels like —°</p>
+              <p id="high-low" class="high-low">H: —° · L: —°</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-right">
+          <!-- Custom Animated SVG Weather Scene -->
+          <div id="weather-scene" class="weather-scene" aria-hidden="true"></div>
+          <button id="refresh-btn" type="button" class="btn btn-glass btn-sm" title="Refresh weather">
+            ↻ Refresh
+          </button>
+        </div>
+      </section>
+
+      <!-- Smart Farm Advisory Section -->
+      <section class="farm-section" aria-label="Smart Farm Advisory">
+        <div class="section-heading">
+          <h3 id="advisory-heading">🌾 Smart Farm Advisory</h3>
+          <span id="advisory-sub" class="section-sub">Live decisions based on wind, humidity &amp; rain</span>
+        </div>
+
+        <div class="advisory-grid">
+          <article id="card-spray" class="glass-card advisory-card">
+            <div class="adv-top">
+              <span class="adv-icon">🚜</span>
+              <span id="spray-badge" class="adv-badge">—</span>
+            </div>
+            <h4 id="spray-title">Spraying Window</h4>
+            <p id="spray-msg" class="adv-msg">—</p>
+          </article>
+
+          <article id="card-irrigation" class="glass-card advisory-card">
+            <div class="adv-top">
+              <span class="adv-icon">💧</span>
+              <span id="irrigation-badge" class="adv-badge">—</span>
+            </div>
+            <h4 id="irrigation-title">Irrigation Planner</h4>
+            <p id="irrigation-msg" class="adv-msg">—</p>
+          </article>
+
+          <article id="card-harvest" class="glass-card advisory-card">
+            <div class="adv-top">
+              <span class="adv-icon">☀️</span>
+              <span id="harvest-badge" class="adv-badge">—</span>
+            </div>
+            <h4 id="harvest-title">Harvest &amp; Drying</h4>
+            <p id="harvest-msg" class="adv-msg">—</p>
+          </article>
+
+          <article id="card-pest" class="glass-card advisory-card">
+            <div class="adv-top">
+              <span class="adv-icon">🐛</span>
+              <span id="pest-badge" class="adv-badge">—</span>
+            </div>
+            <h4 id="pest-title">Fungal &amp; Pest Risk</h4>
+            <p id="pest-msg" class="adv-msg">—</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Crop-Specific Advisor -->
+      <section class="glass-card crop-card" aria-label="Crop-Specific Advisor">
+        <div class="crop-header">
+          <div>
+            <h3 id="crop-heading">🌱 Crop-Specific Advisor</h3>
+            <p id="crop-sub" class="metric-note">Select your crop for tailored weather guidance</p>
+          </div>
+          <div id="crop-chips" class="crop-chips">
+            <button type="button" class="crop-chip active" data-crop="onion">🧅 Onion</button>
+            <button type="button" class="crop-chip" data-crop="sugarcane">🎋 Sugarcane</button>
+            <button type="button" class="crop-chip" data-crop="soybean">🫘 Soybean</button>
+            <button type="button" class="crop-chip" data-crop="cotton">☁️ Cotton</button>
+            <button type="button" class="crop-chip" data-crop="wheat">🌾 Wheat</button>
+            <button type="button" class="crop-chip" data-crop="tomato">🍅 Tomato</button>
+          </div>
+        </div>
+        <div id="crop-advice-box" class="crop-advice-box">
+          <strong id="crop-status-title">—</strong>
+          <p id="crop-status-desc">—</p>
+        </div>
+      </section>
+
+      <!-- Interactive Metrics Grid -->
+      <section class="metrics-grid" aria-label="Field weather details">
+        <article class="glass-card metric-card">
+          <div class="metric-head">
+            <span id="lbl-humidity">💧 Humidity &amp; Dew Point</span>
+            <strong id="humidity-val">—%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="humidity-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="dew-point-val" class="metric-note">Dew Point: —°</p>
+        </article>
+
+        <article class="glass-card metric-card">
+          <div class="metric-head">
+            <span id="lbl-wind">💨 Wind &amp; Spray Drift</span>
+            <strong id="wind-val">—</strong>
+          </div>
+          <div class="wind-compass">
+            <span id="wind-arrow" class="wind-arrow" aria-hidden="true">↑</span>
+            <span id="wind-dir" class="metric-note">Direction: —</span>
+          </div>
+        </article>
+
+        <article class="glass-card metric-card">
+          <div class="metric-head">
+            <span id="lbl-pressure">🌡️ Pressure &amp; Sky</span>
+            <strong id="pressure-val">— hPa</strong>
+          </div>
+          <p id="visibility-val" class="metric-note">Visibility: — km</p>
+          <p id="clouds-val" class="metric-note">Cloudiness: —%</p>
+        </article>
+
+        <article class="glass-card metric-card">
+          <div class="metric-head">
+            <span id="lbl-sun">🌅 Field Work Daylight</span>
+          </div>
+          <div class="sun-times">
+            <div>
+              <span id="lbl-sunrise" class="sun-label">Sunrise</span>
+              <strong id="sunrise-val">—</strong>
+            </div>
+            <div>
+              <span id="lbl-sunset" class="sun-label">Sunset</span>
+              <strong id="sunset-val">—</strong>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Forecast Section -->
+      <section class="glass-card forecast-card">
+        <div class="forecast-header">
+          <h3 id="forecast-heading">Forecast &amp; Rain Probability</h3>
+          <div class="forecast-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="hourly" role="tab" aria-selected="true">
+              Next 24 Hours
+            </button>
+            <button type="button" class="tab-btn" data-tab="daily" role="tab" aria-selected="false">
+              5-Day Outlook
+            </button>
+          </div>
+        </div>
+
+        <div id="forecast-list" class="forecast-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Animated Farm Landscape Footer -->
+  <div class="farm-horizon" aria-hidden="true">
+    <svg viewBox="0 0 1440 160" preserveAspectRatio="none" class="horizon-svg">
+      <path class="hill hill-back" d="M0,120 C240,60 480,140 720,95 C960,50 1200,130 1440,85 L1440,160 L0,160 Z"></path>
+      <path class="hill hill-front" d="M0,135 C300,95 600,155 900,115 C1150,85 1300,135 1440,110 L1440,160 L0,160 Z"></path>
+      <g class="crop-sway">
+        <path d="M80,145 Q84,120 76,105 M95,145 Q100,118 92,102 M110,145 Q114,122 108,108" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M420,148 Q425,122 417,108 M435,148 Q440,120 432,104 M450,148 Q454,125 448,110" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M1020,144 Q1025,118 1016,102 M1036,144 Q1042,116 1032,98 M1052,144 Q1056,120 1048,106" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </g>
+    </svg>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
