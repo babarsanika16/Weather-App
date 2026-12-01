@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sanoo's live — Interactive Weather</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body class="theme-default">
+  <!-- Ambient weather particle layer -->
+  <div id="weather-fx" class="weather-fx" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <!-- Top Header & Search Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">☀️</span>
+        <div>
+          <h1>SkyCast</h1>
+          <p class="subtitle">Live Interactive Weather</p>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <form id="search-form" class="search-form" autocomplete="off">
+          <div class="input-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              id="city-input"
+              type="text"
+              placeholder="Search city (e.g. Pune, Mumbai, Tokyo)..."
+              aria-label="City name"
+              required
+            />
+            <button id="clear-input" type="button" class="clear-btn hidden" aria-label="Clear input">&times;</button>
+          </div>
+          <button id="search-btn" type="submit" class="btn btn-primary">Search</button>
+        </form>
+
+        <button id="geo-btn" type="button" class="btn btn-glass" title="Use my current location">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+            <circle cx="12" cy="12" r="8" stroke-dasharray="2 2"></circle>
+          </svg>
+          <span>My Location</span>
+        </button>
+
+        <div class="unit-toggle" role="group" aria-label="Temperature unit">
+          <button type="button" class="unit-btn active" data-unit="C">°C</button>
+          <button type="button" class="unit-btn" data-unit="F">°F</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Quick Cities & Recent Searches -->
+    <section class="chips-bar" aria-label="Quick and recent cities">
+      <div id="recent-chips" class="chips-group"></div>
+      <div class="chips-group quick-picks">
+        <span class="chips-label">Popular:</span>
+        <button type="button" class="chip" data-city="Pune">Pune</button>
+        <button type="button" class="chip" data-city="Mumbai">Mumbai</button>
+        <button type="button" class="chip" data-city="Delhi">Delhi</button>
+        <button type="button" class="chip" data-city="London">London</button>
+        <button type="button" class="chip" data-city="Tokyo">Tokyo</button>
+      </div>
+    </section>
+
+    <!-- Status / Error / Loading Banner -->
+    <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite"></div>
+
+    <!-- Empty / Welcome State -->
+    <section id="empty-state" class="glass-card empty-state">
+      <div class="empty-illustration">🌤️</div>
+      <h2>Check the weather anywhere</h2>
+      <p>Type a city name above, pick a popular city, or use your current location to see live conditions and forecasts.</p>
+    </section>
+
+    <!-- Weather Dashboard (hidden until data loads) -->
+    <div id="weather-dashboard" class="dashboard hidden">
+      <!-- Hero Current Weather Card -->
+      <section class="glass-card hero-card">
+        <div class="hero-left">
+          <div class="location-row">
+            <h2 id="city-name">—</h2>
+            <span id="country-badge" class="badge">—</span>
+          </div>
+          <p id="local-time" class="local-time">—</p>
+          <div class="temp-row">
+            <span id="main-temp" class="main-temp">—°</span>
+            <div class="weather-meta">
+              <p id="weather-desc" class="weather-desc">—</p>
+              <p id="feels-like" class="feels-like">Feels like —°</p>
+              <p id="high-low" class="high-low">H: —° · L: —°</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-right">
+          <div id="weather-icon-wrap" class="weather-icon-wrap">
+            <img id="weather-icon" src="" alt="" />
+          </div>
+          <button id="refresh-btn" type="button" class="btn btn-glass btn-sm" title="Refresh weather">
+            ↻ Refresh
+          </button>
+        </div>
+      </section>
+
+      <!-- Interactive Metrics Grid -->
+      <section class="metrics-grid" aria-label="Weather details">
+        <article class="glass-card metric-card">
+          <div class="metric-head">
+            <span>💧 Humidity</span>
+            <strong id="humidity-val">—%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="humidity-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <p id="humidity-note" class="metric-note">—</p>
+        </article>
+
+        <article class="glass-card metric-card">
+          <div class="metric-head">
+            <span>💨 Wind</span>
+            <strong id="wind-val">—</strong>
+          </div>
+          <div class="wind-compass">
+            <span id="wind-arrow" class="wind-arrow" aria-hidden="true">↑</span>
+            <span id="wind-dir" class="metric-note">Direction: —</span>
+          </div>
+        </article>
+
+        <article class="glass-card metric-card">
+          <div class="metric-head">
+            <span>🌡️ Pressure &amp; Visibility</span>
+            <strong id="pressure-val">— hPa</strong>
+          </div>
+          <p id="visibility-val" class="metric-note">Visibility: — km</p>
+          <p id="clouds-val" class="metric-note">Cloudiness: —%</p>
+        </article>
+
+        <article class="glass-card metric-card">
+          <div class="metric-head">
+            <span>🌅 Sun Cycle</span>
+          </div>
+          <div class="sun-times">
+            <div>
+              <span class="sun-label">Sunrise</span>
+              <strong id="sunrise-val">—</strong>
+            </div>
+            <div>
+              <span class="sun-label">Sunset</span>
+              <strong id="sunset-val">—</strong>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Forecast Section -->
+      <section class="glass-card forecast-card">
+        <div class="forecast-header">
+          <h3>Forecast</h3>
+          <div class="forecast-tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="hourly" role="tab" aria-selected="true">
+              Next 24 Hours
+            </button>
+            <button type="button" class="tab-btn" data-tab="daily" role="tab" aria-selected="false">
+              5-Day Outlook
+            </button>
+          </div>
+        </div>
+
+        <div id="forecast-list" class="forecast-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
